@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIM Watch</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm instrument panel; one number matters, everything else is quiet.
+   IDEA: a departure board for privileges: each active role is a row counting down to its expiry.
+   PICTURE: the oxford band with the next expiry large, then the countdown rows with a draining bar.
+   COLOUR and TYPE: oxford blue band, white panels, magenta for the role about to lapse; Red Hat Display, Text, Mono.
+   LAYOUT: one narrow column for a 480px app window: band, active roles, actions, eligible list, footer. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#ffffff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);
+  --muted:light-dark(#5b6785,#97a3c4);--line:light-dark(#dfe4ef,#1f2d55);--band:#0b1f4b;--band-ink:#ffffff;
+  --ok:light-dark(#0a8a5b,#3fd49a);--soon:light-dark(#b26a00,#ffb547);--hot:#e0115f;--accent:light-dark(#1f4fd1,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.band{background:var(--band);color:var(--band-ink);padding:22px 20px 20px;position:relative}
+.band.hot{background:linear-gradient(#0b1f4b,#0b1f4b) padding-box}
+.kicker{font-size:13px;color:#b9c4e4;display:flex;justify-content:space-between;gap:8px}
+.big{font:700 clamp(44px,13vw,64px)/1 "Red Hat Display",sans-serif;margin:10px 0 6px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.big.hot{color:#ff5c93}.big.soon{color:#ffc85c}
+.sub{font-size:14px;color:#dbe2f5;overflow-wrap:anywhere}
+.banner{margin:12px 16px 0;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.banner.err{border-color:var(--hot)}
+.sec{padding:16px 16px 4px}
+.sec h2{font:700 15px "Red Hat Display",sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.role{font-weight:500}.scope{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.left{font:500 18px "Red Hat Mono",monospace;text-align:right;white-space:nowrap}
+.left small{display:block;font:400 12px "Red Hat Text",sans-serif;color:var(--muted)}
+.bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--ok)}
+.soon .left{color:var(--soon)}.soon .bar i{background:var(--soon)}
+.hot .left{color:var(--hot)}.hot .bar i{background:var(--hot)}
+.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.btn{min-height:36px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#071233);font-weight:500}
+.btn.hotb{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:500}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.form{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
+input[type=text],select{min-height:44px;font-size:16px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.elig{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:10px 14px;border-top:1px solid var(--line);align-items:center;cursor:pointer}
+.elig:first-child{border-top:0}
+.elig input{width:18px;height:18px;grid-row:span 2}
+.log{font-size:13px;margin:0;padding:0;list-style:none}
+.log li{padding:6px 0;border-top:1px solid var(--line)}.log li:first-child{border-top:0}
+.log .bad{color:var(--hot)}.log .good{color:var(--ok)}
+footer{padding:16px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+footer .sp{flex:1}
+.empty{padding:16px 14px;color:var(--muted);font-size:14px}
+.sample{font-size:12px;color:#b9c4e4;margin-top:8px}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .6s ease}}
+</style>
+</head>
+<body>
+<div class="band" id="band">
+  <div class="kicker"><span id="kick">PIM Watch</span><span id="busy"></span></div>
+  <div class="big" id="big">–:––</div>
+  <div class="sub" id="sub">Loading…</div>
+  <div class="sample" id="sample" hidden>Sample data. Install the app to see your own roles.</div>
+</div>
+<div id="gate"></div>
+<div class="sec" id="activeSec">
+  <h2><span id="activeTitle">Active roles</span></h2>
+  <div class="list" id="active"></div>
+</div>
+<div class="sec">
+  <h2>Justification and duration</h2>
+  <div class="form">
+    <input type="text" id="just" placeholder="CHG0042 hub peering" aria-label="Justification" autocomplete="off">
+    <select id="dur" aria-label="Duration">
+      <option value="1h">1 hour</option><option value="2h">2 hours</option><option value="4h" selected>4 hours</option>
+      <option value="8h">8 hours</option><option value="max">Policy max</option>
+    </select>
+  </div>
+  <p class="hint">Used for renewals and activations. Kept only while the app is open.</p>
+</div>
+<div class="sec">
+  <h2><span id="eligTitle">Eligible</span><button class="btn" id="eligToggle" aria-expanded="false">Show</button></h2>
+  <div id="eligWrap" hidden>
+    <input type="text" id="filter" placeholder="Filter by role or subscription" aria-label="Filter eligible roles" autocomplete="off" style="width:100%;margin-bottom:8px">
+    <div class="list" id="elig"></div>
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+      <button class="btn pri" id="activate" disabled>Activate selected</button>
+      <span class="hint" id="selInfo" style="margin:0"></span>
+    </div>
+  </div>
+</div>
+<div class="sec" id="logSec" hidden>
+  <h2>Recent actions</h2>
+  <div class="list" style="padding:4px 14px"><ul class="log" id="log"></ul></div>
+</div>
+<footer>
+  <span id="who"></span><span id="upd"></span><span class="sp"></span>
+  <button class="btn" id="signinBtn">Sign in again</button>
+  <button class="btn" id="refresh">Refresh</button>
+</footer>
+
+<script type="module">
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const REFRESH_MS = 5 * 60 * 1000;
+const S = { rows: [], at: null, account: '', tenant: '', warn: 15, busy: '', err: '', signin: false,
+            showElig: false, sel: new Set(), filter: '', notified: new Set(), log: [], sample: false };
+let D = null, sep = '\\', dir = '', runner = '';
+
+const RUNNER = [
+  'param([string]$ArgsPath)',
+  "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'",
+  'try {',
+  '  Import-Module PimWatch -ErrorAction Stop',
+  '  $a = Get-Content -LiteralPath $ArgsPath -Raw | ConvertFrom-Json',
+  "  if ($a.op -eq 'status') { Get-PimAppStatus }",
+  '  else { Invoke-PimAppAction -Action $a.op -Key @($a.keys) -Duration $a.duration -Justification $a.justification -Ticket $a.ticket }',
+  "} catch { '##PIMJSON##' + (@{ ok = $false; error = 'fatal'; message = [string]$_ } | ConvertTo-Json -Compress) }",
+  'finally { Remove-Item -LiteralPath $ArgsPath -ErrorAction SilentlyContinue }'
+].join('\r\n');
+
+const now = () => new Date();
+const minsLeft = (r) => r.end ? Math.floor((new Date(r.end) - now()) / 60000) : null;
+const fmtLeft = (m) => m == null ? '' : m < 0 ? '0:00' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const fmtClock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+const fmtEnd = (iso) => {
+  const d = new Date(iso), t = now();
+  const day = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - day) / 86400000);
+  return (diff === 0 ? '' : diff === 1 ? 'tomorrow ' : d.toLocaleDateString([], { weekday: 'short' }) + ' ') + fmtClock(d);
+};
+const tone = (m) => m == null ? '' : m < S.warn ? 'hot' : m < 4 * S.warn ? 'soon' : 'ok';
+const active = () => S.rows.filter((r) => r.active).sort((a, b) => minsLeft(a) - minsLeft(b));
+const eligible = () => S.rows.filter((r) => !r.active);
+
+function render() {
+  const act = active(), next = act[0], m = next ? minsLeft(next) : null, t = tone(m);
+  $('#big').textContent = next ? fmtLeft(m) : S.signin ? 'Sign in' : '–:––';
+  $('#big').className = 'big ' + (t === 'ok' ? '' : t);
+  $('#sub').textContent = next
+    ? `${next.role} on ${next.scope} expires ${fmtEnd(next.end)}`
+    : S.signin ? 'Your Azure sign-in has expired or is missing.' : S.at ? 'No active PIM roles.' : 'Loading…';
+  $('#kick').textContent = act.length ? `${act.length} active role${act.length > 1 ? 's' : ''} · next to expire` : 'PIM Watch';
+  $('#busy').textContent = S.busy;
+  $('#sample').hidden = !S.sample;
+
+  $('#activeTitle').textContent = `Active roles (${act.length})`;
+  $('#active').innerHTML = act.length ? act.map((r) => {
+    const mm = minsLeft(r), pct = Math.max(2, Math.min(100, (mm / 480) * 100));
+    return `<div class="row ${tone(mm)}">
+      <div><div class="role">${esc(r.role)}</div><div class="scope">${esc(r.scope)}</div></div>
+      <div class="left">${esc(fmtLeft(mm))}<small>until ${esc(fmtEnd(r.end))}</small></div>
+      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="acts">
+        <button class="btn ${tone(mm) === 'hot' ? 'hotb' : ''}" data-act="Renew" data-key="${esc(r.key)}">Renew</button>
+        <button class="btn" data-act="Deactivate" data-key="${esc(r.key)}">Deactivate</button>
+      </div></div>`;
+  }).join('') : `<div class="empty">${S.signin ? 'Sign in to see your roles.' : 'Nothing active. Activate a role from the eligible list.'}</div>`;
+
+  const el = eligible();
+  $('#eligTitle').textContent = `Eligible (${el.length})`;
+  $('#eligWrap').hidden = !S.showElig;
+  $('#eligToggle').textContent = S.showElig ? 'Hide' : 'Show';
+  $('#eligToggle').setAttribute('aria-expanded', String(S.showElig));
+  if (S.showElig) {
+    const f = S.filter.toLowerCase();
+    const shown = el.filter((r) => !f || `${r.role} ${r.scope}`.toLowerCase().includes(f));
+    $('#elig').innerHTML = shown.length ? shown.map((r, i) => `<label class="elig">
+        <input type="checkbox" data-sel="${esc(r.key)}" ${S.sel.has(r.key) ? 'checked' : ''}>
+        <span class="role">${esc(r.role)}</span><span class="scope">${esc(r.scope)}${r.scopeType && r.scopeType !== 'subscription' ? ' · ' + esc(r.scopeType) : ''}</span>
+      </label>`).join('') : '<div class="empty">No eligible roles match.</div>';
+  }
+  $('#activate').disabled = !S.sel.size || !!S.busy || S.sample;
+  $('#selInfo').textContent = S.sel.size ? `${S.sel.size} selected` : '';
+
+  $('#logSec').hidden = !S.log.length;
+  $('#log').innerHTML = S.log.slice(0, 8).map((l) => `<li><span class="${l.ok ? 'good' : 'bad'}">${l.ok ? '✓' : '✕'}</span> ${esc(l.time)} · ${esc(l.name)}: ${esc(l.message)}</li>`).join('');
+
+  $('#who').textContent = S.account ? S.account : '';
+  $('#upd').textContent = S.at ? `Updated ${fmtClock(S.at)}` : '';
+  document.querySelectorAll('[data-act]').forEach((b) => (b.disabled = !!S.busy || S.sample));
+  $('#refresh').disabled = !!S.busy || S.sample;
+  renderGate();
+  updateTray();
+}
+
+function renderGate() {
+  const g = $('#gate');
+  if (S.err) { g.innerHTML = `<div class="banner err">${esc(S.err)}</div>`; return; }
+  if (!S.signin) { g.innerHTML = ''; return; }
+  let saved = ''; try { saved = localStorage.getItem('pim-tenant') || ''; } catch {}
+  g.innerHTML = `<div class="banner">
+    <div style="font-weight:500;margin-bottom:8px">Sign in to the customer tenant</div>
+    <div class="form" style="grid-template-columns:minmax(0,1fr) auto">
+      <input type="text" id="tenant" placeholder="contoso.onmicrosoft.com" aria-label="Tenant ID or domain" value="${esc(saved)}">
+      <button class="btn pri" id="doSignin">Sign in</button>
+    </div>
+    <p class="hint">A PowerShell window opens for the browser sign-in with MFA. When it says you're connected, close it and press Refresh. The sign-in is then remembered.</p>
+  </div>`;
+  $('#doSignin').onclick = signIn;
+}
+
+function drawIcon(size, count, t) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'), s = size;
+  const col = t === 'hot' ? '#e0115f' : t === 'soon' ? '#ffb547' : t === 'ok' ? '#3fd49a' : '#8fa0c8';
+  x.fillStyle = '#0b1f4b'; x.beginPath(); x.roundRect(0, 0, s, s, s * 0.22); x.fill();
+  x.lineWidth = s * 0.11; x.lineCap = 'round';
+  x.strokeStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(s / 2, s / 2, s * 0.32, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = col; x.beginPath(); x.arc(s / 2, s / 2, s * 0.32, -Math.PI / 2, Math.PI * 1.1); x.stroke();
+  x.fillStyle = '#ffffff'; x.font = `700 ${Math.round(s * (count == null ? 0.26 : 0.36))}px "Red Hat Display", sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(count == null ? 'PIM' : String(count), s / 2, s / 2 + s * 0.02);
+  return c.toDataURL('image/png');
+}
+
+let lastTray = '';
+async function updateTray() {
+  if (!D?.tray || S.sample) return;
+  const act = active(), next = act[0], m = next ? minsLeft(next) : null;
+  const title = S.signin ? 'PIM · sign in' : act.length ? `PIM ${act.length} · ${fmtLeft(m)}` : 'PIM · none active';
+  if (title === lastTray) return;
+  lastTray = title;
+  try {
+    await D.tray.set({
+      icon: drawIcon(32, S.signin ? null : act.length, tone(m)), iconIsTemplate: false, title,
+      toolTip: next ? `${next.role} on ${next.scope} until ${fmtEnd(next.end)}`.slice(0, 100) : title,
+      menu: [
+        { label: title, enabled: false },
+        ...act.slice(0, 6).map((r) => ({ label: `${fmtLeft(minsLeft(r))}  ${r.role} · ${r.scope}`.slice(0, 60), enabled: false })),
+        { type: 'separator' },
+        { label: 'Open PIM Watch', click: () => D.window.show() },
+        { label: 'Refresh now', click: () => refresh() }
+      ]
+    });
+  } catch (e) { console.error(e); }
+  try { await D.app.dock.setBadge(act.length ? String(act.length) : ''); } catch {}
+}
+
+async function notifyExpiring() {
+  if (!D?.notification) return;
+  for (const r of active()) {
+    const m = minsLeft(r), k = r.key + '|' + r.end;
+    if (m < S.warn && !S.notified.has(k)) {
+      S.notified.add(k);
+      try { await D.notification.show({ body: `${r.role} on ${r.scope} expires at ${fmtEnd(r.end)} (${fmtLeft(m)} left). Open PIM Watch to renew.`.slice(0, 300) }); } catch (e) { console.error(e); }
+    }
+  }
+}
+
+async function run(op, extra = {}) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const argsPath = `${dir}${sep}req-${id}.json`;
+  await D.fs.writeFile(argsPath, JSON.stringify({ op, ...extra }), 'utf8');
+  const r = await D.childProcess.exec(`pwsh -NoProfile -NonInteractive -File "${runner}" -ArgsPath "${argsPath}"`, { timeout: 300000 });
+  const line = String(r.stdout || '').split(/\r?\n/).find((l) => l.startsWith('##PIMJSON##'));
+  if (!line) {
+    const out = (String(r.stderr || '') + '\n' + String(r.stdout || '')).trim();
+    if (/not recognized|not found/i.test(out) && /pwsh/i.test(out)) throw new Error('PowerShell 7 (pwsh) was not found on this computer.');
+    if (/PimWatch/i.test(out)) throw new Error('The PimWatch module could not be loaded. Is it in Documents\\PowerShell\\Modules?');
+    throw new Error(out.slice(0, 400) || 'PowerShell returned nothing.');
+  }
+  return JSON.parse(line.slice(11));
+}
+
+async function refresh() {
+  if (S.busy || !D?.childProcess) return;
+  S.busy = 'Refreshing…'; render();
+  try {
+    const j = await run('status');
+    S.signin = j.error === 'signin';
+    S.err = !j.ok && !S.signin ? (j.message || 'Something went wrong.') : '';
+    if (Array.isArray(j.rows)) {
+      S.rows = j.rows; S.at = new Date(j.at); S.account = j.account || ''; S.warn = j.warn || 15;
+      const keys = new Set(eligible().map((r) => r.key));
+      for (const k of [...S.sel]) if (!keys.has(k)) S.sel.delete(k);
+    }
+  } catch (e) { S.err = e.message; }
+  S.busy = ''; render(); notifyExpiring();
+}
+
+async function act(op, keys) {
+  if (S.busy || S.sample || !keys.length) return;
+  const just = $('#just').value.trim();
+  if (op !== 'Deactivate' && !just) {
+    S.err = 'Add a justification first. It goes into the PIM audit log.'; render(); $('#just').focus(); return;
+  }
+  S.err = '';
+  S.busy = op === 'Renew' ? 'Renewing… (about 30 s)' : op === 'Activate' ? 'Activating…' : 'Deactivating…'; render();
+  try {
+    const j = await run(op, { keys, duration: $('#dur').value, justification: just });
+    if (!j.ok) throw new Error(j.message || 'The action failed.');
+    for (const r of j.results || []) S.log.unshift({ ...r, time: fmtClock(now()) });
+    if (op === 'Activate') S.sel.clear();
+    const bad = (j.results || []).filter((r) => !r.ok);
+    if (bad.length && op === 'Renew' && D?.notification) {
+      try { await D.notification.show({ body: `Renew failed: ${bad.map((b) => b.name).join(', ')}`.slice(0, 300) }); } catch {}
+    }
+  } catch (e) { S.err = e.message; }
+  S.busy = ''; render();
+  await refresh();
+}
+
+async function signIn() {
+  const t = ($('#tenant')?.value || '').trim();
+  if (!/^[A-Za-z0-9.-]{3,}$/.test(t)) { S.err = 'Enter the tenant ID (a GUID) or its domain, such as contoso.onmicrosoft.com.'; render(); return; }
+  try { localStorage.setItem('pim-tenant', t); } catch {}
+  S.err = '';
+  try {
+    await D.childProcess.exec(`start "PIM sign-in" pwsh -NoExit -NoProfile -Command "Import-Module PimWatch; Connect-Pim -Remember -SkipGraph -TenantId '${t}'; Write-Host 'Connected. Close this window and press Refresh in PIM Watch.' -ForegroundColor Green"`);
+  } catch (e) { S.err = `Couldn't open PowerShell: ${e.message}`; }
+  render();
+}
+
+function sampleData() {
+  const h = (min) => new Date(Date.now() + min * 60000).toISOString();
+  S.sample = true; S.at = now(); S.account = 'you@customer.com';
+  S.rows = [
+    { key: 'a', role: 'Contributor', scope: 'cust-prod-app', active: true, end: h(11) },
+    { key: 'b', role: 'Owner', scope: 'cust-shared-hub', active: true, end: h(178) },
+    { key: 'c', role: 'Contributor', scope: 'cust-dev', active: false },
+    { key: 'd', role: 'Owner', scope: 'cust-dev', active: false },
+    { key: 'e', role: 'Reader', scope: 'cust-root', scopeType: 'managementgroup', active: false }
+  ];
+}
+
+$('#active').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, [b.dataset.key]);
+});
+$('#elig').addEventListener('change', (e) => {
+  const k = e.target.dataset?.sel; if (!k) return;
+  e.target.checked ? S.sel.add(k) : S.sel.delete(k); render();
+});
+$('#eligToggle').onclick = () => { S.showElig = !S.showElig; render(); };
+$('#filter').oninput = (e) => { S.filter = e.target.value; render(); };
+$('#activate').onclick = () => act('Activate', [...S.sel]);
+$('#refresh').onclick = () => refresh();
+$('#signinBtn').onclick = () => { S.signin = true; render(); };
+$('#just').oninput = () => { if (S.err.startsWith('Add a justification')) { S.err = ''; render(); } };
+
+async function start() {
+  try { dir = `${await D.os.homedir()}${sep}.pimwatch`; } catch (e) { S.err = e.message; render(); return false; }
+  runner = `${dir}${sep}app-runner.ps1`;
+  try {
+    await D.fs.mkdir(dir, { recursive: true });
+    await D.fs.writeFile(runner, RUNNER, 'utf8');
+  } catch (e) { S.err = `Can't write to ${dir}: ${e.message}`; render(); return false; }
+  await refresh();
+  setInterval(refresh, REFRESH_MS);
+  setInterval(() => { render(); notifyExpiring(); }, 20000);
+  return true;
+}
+
+function askAccess() {
+  $('#gate').innerHTML = `<div class="banner">
+    <div style="font-weight:500;margin-bottom:6px">Allow PIM Watch to run PowerShell</div>
+    <p class="hint" style="margin:0 0 10px">It runs the PimWatch module on this computer to read and change your PIM roles. It also uses a tray icon and notifications before roles expire.</p>
+    <button class="btn pri" id="allow">Allow access</button></div>`;
+  $('#allow').onclick = async () => {
+    try {
+      const st = await D.permissions.request(['full-access', 'notifications', 'menu-bar']);
+      if (st['full-access'] !== 'granted') {
+        $('#gate').innerHTML = `<div class="banner err">PIM Watch can't work without running PowerShell. <button class="btn" id="manage">Open permissions</button></div>`;
+        $('#manage').onclick = () => D.permissions.manage().then(boot);
+        return;
+      }
+      $('#gate').innerHTML = ''; start();
+    } catch (e) { S.err = e.message; render(); }
+  };
+}
+
+async function boot() {
+  const st = await D.permissions.state('full-access').catch(() => 'unavailable');
+  if (st === 'granted') { start(); return; }
+  if (st === 'unavailable') { S.err = 'Running programs is turned off for this app, or not allowed by your organization.'; render(); return; }
+  askAccess();
+}
+
+sampleData(); render();
+
+D = await claude.use('desktop');
+if (!D?.fs) {
+  const st = await D?.install?.state().catch(() => 'unavailable');
+  const g = $('#gate');
+  if (st === 'available' || (st === 'installed' && D.install.open)) {
+    g.innerHTML = `<div class="banner"><div style="font-weight:500;margin-bottom:6px">PIM Watch runs as a desktop app</div>
+      <p class="hint" style="margin:0 0 10px">It sits in your Windows tray and reads your roles through the PimWatch PowerShell module.</p>
+      <button class="btn pri" id="inst">${st === 'installed' ? 'Open app' : 'Install as app'}</button></div>`;
+    $('#inst').onclick = () => D.install[st === 'installed' ? 'open' : 'request']().catch(console.error);
+  } else {
+    g.innerHTML = `<div class="banner">This page works only as a desktop app. Install it from the Claude desktop app, then open it from your apps.</div>`;
+  }
+} else {
+  S.sample = false; S.rows = []; S.at = null; S.account = '';
+  try { sep = (await D.os.platform()) === 'win32' ? '\\' : '/'; } catch {}
+  D.app.dock.setIcon(drawIcon(256, null, 'ok')).catch(console.error);
+  D.window.setOptions({ width: 480, height: 760, minWidth: 380, minHeight: 520 }).catch(console.error);
+  render();
+  boot();
+}
+}
+</script>
+</body>
+</html>

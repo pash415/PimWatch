@@ -1,0 +1,21 @@
+{
+  "DefaultDuration": "PT4H",
+  "WarnMinutes": 15,
+  "TicketSystem": "",
+  "Surfaces": ["ARM", "Entra", "Group"],
+  "Cache": true,
+  "Bundles": {
+    "acme-deploy": [
+      { "Role": "Contributor",               "Scope": "acme-prod-*" },
+      { "Role": "Contributor",               "Scope": "acme-shared-*" },
+      { "Role": "User Access Administrator", "Scope": "acme-prod-app", "Duration": "1h" }
+    ],
+    "acme-read": [
+      { "Role": "Reader", "Scope": "*", "Duration": "max" }
+    ],
+    "acme-entra": [
+      { "Role": "Application Administrator", "Scope": "Directory" },
+      { "Role": "Group member",              "Scope": "sg-acme-platform-admins" }
+    ]
+  }
+}
