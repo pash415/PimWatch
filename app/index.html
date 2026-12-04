@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PIM Watch</title>
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "menu-bar", "shortcuts"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -60,11 +60,18 @@ input[type=text],select{min-height:44px;font-size:16px;padding:8px 12px;border-r
 footer{padding:16px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 footer .sp{flex:1}
 .empty{padding:16px 14px;color:var(--muted);font-size:14px}
+#main{transition:filter .2s}
+.priv #main{filter:blur(18px) saturate(.4);pointer-events:none;user-select:none}
+#mask{display:none;position:fixed;inset:0;z-index:10;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.priv #mask{display:flex}
+#mask div{font:700 18px "Red Hat Display",sans-serif;color:var(--muted)}
 .sample{font-size:12px;color:#b9c4e4;margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .6s ease}}
 </style>
 </head>
 <body>
+<div id="mask" aria-live="polite"><div>PIM Watch</div></div>
+<div id="main">
 <div class="band" id="band">
   <div class="kicker"><span id="kick">PIM Watch</span><span id="busy"></span></div>
   <div class="big" id="big">–:––</div>
@@ -107,6 +114,8 @@ footer .sp{flex:1}
   <button class="btn" id="signinBtn">Sign in again</button>
   <button class="btn" id="refresh">Refresh</button>
 </footer>
+<p class="hint" id="kbd" style="padding:0 16px 16px;margin:0" hidden></p>
+</div>
 
 <script type="module">
 {
@@ -114,7 +123,9 @@ const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REFRESH_MS = 5 * 60 * 1000;
 const S = { rows: [], at: null, account: '', tenant: '', warn: 15, busy: '', err: '', signin: false,
-            showElig: false, sel: new Set(), filter: '', notified: new Set(), log: [], sample: false };
+            showElig: false, sel: new Set(), filter: '', notified: new Set(), log: [], sample: false, privacy: false };
+try { S.privacy = localStorage.getItem('pim-privacy') === '1'; } catch {}
+const PRIV_KEY = 'Alt+Shift+P';
 let D = null, sep = '\\', dir = '', runner = '';
 
 const RUNNER = [
@@ -159,10 +170,9 @@ function render() {
     const mm = minsLeft(r), pct = Math.max(2, Math.min(100, (mm / 480) * 100));
     return `<div class="row ${tone(mm)}">
       <div><div class="role">${esc(r.role)}</div><div class="scope">${esc(r.scope)}</div></div>
-      <div class="left">${esc(fmtLeft(mm))}<small>until ${esc(fmtEnd(r.end))}</small></div>
+      <div class="left" data-k="${esc(r.key)}">${esc(fmtLeft(mm))}<small>until ${esc(fmtEnd(r.end))}</small></div>
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
       <div class="acts">
-        <button class="btn ${tone(mm) === 'hot' ? 'hotb' : ''}" data-act="Renew" data-key="${esc(r.key)}">Renew</button>
         <button class="btn" data-act="Deactivate" data-key="${esc(r.key)}">Deactivate</button>
       </div></div>`;
   }).join('') : `<div class="empty">${S.signin ? 'Sign in to see your roles.' : 'Nothing active. Activate a role from the eligible list.'}</div>`;
@@ -227,6 +237,16 @@ function drawIcon(size, count, t) {
 let lastTray = '';
 async function updateTray() {
   if (!D?.tray || S.sample) return;
+  if (S.privacy) {
+    if (lastTray === 'priv') return;
+    lastTray = 'priv';
+    try {
+      await D.tray.set({ icon: drawIcon(32, null, ''), iconIsTemplate: false, title: 'PIM Watch', toolTip: 'PIM Watch',
+        menu: [{ label: 'Open PIM Watch', click: () => D.window.show() }] });
+    } catch (e) { console.error(e); }
+    try { await D.app.dock.setBadge(''); } catch {}
+    return;
+  }
   const act = active(), next = act[0], m = next ? minsLeft(next) : null;
   const title = S.signin ? 'PIM · sign in' : act.length ? `PIM ${act.length} · ${fmtLeft(m)}` : 'PIM · none active';
   if (title === lastTray) return;
@@ -248,7 +268,7 @@ async function updateTray() {
 }
 
 async function notifyExpiring() {
-  if (!D?.notification) return;
+  if (!D?.notification || S.privacy) return;   // held back while hidden; they fire once you unhide
   for (const r of active()) {
     const m = minsLeft(r), k = r.key + '|' + r.end;
     if (m < S.warn && !S.notified.has(k)) {
@@ -335,7 +355,9 @@ function sampleData() {
 }
 
 $('#active').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, [b.dataset.key]);
+  const b = e.target.closest('[data-act]'); if (b) { act(b.dataset.act, [b.dataset.key]); return; }
+  const t = e.target.closest('[data-k]');
+  if (t && e.altKey && !S.privacy) { e.preventDefault(); act('Renew', [t.dataset.k]); }
 });
 $('#elig').addEventListener('change', (e) => {
   const k = e.target.dataset?.sel; if (!k) return;
@@ -346,6 +368,34 @@ $('#filter').oninput = (e) => { S.filter = e.target.value; render(); };
 $('#activate').onclick = () => act('Activate', [...S.sel]);
 $('#refresh').onclick = () => refresh();
 $('#signinBtn').onclick = () => { S.signin = true; render(); };
+
+function applyPrivacy() { document.documentElement.classList.toggle('priv', S.privacy); }
+function togglePrivacy() {
+  S.privacy = !S.privacy;
+  try { localStorage.setItem('pim-privacy', S.privacy ? '1' : '0'); } catch {}
+  applyPrivacy(); lastTray = ''; render();
+  if (!S.privacy) notifyExpiring();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.altKey && e.shiftKey && (e.key === 'P' || e.key === 'p' || e.code === 'KeyP')) { e.preventDefault(); togglePrivacy(); }
+});
+applyPrivacy();
+
+async function registerShortcut() {
+  const k = $('#kbd');
+  try {
+    const st = await D.permissions.state('shortcuts');
+    if (st === 'granted') {
+      const ok = await D.globalShortcut.register(PRIV_KEY, togglePrivacy);
+      k.hidden = !!ok;
+      if (!ok) k.textContent = `${PRIV_KEY} is taken by another app, so hiding only works while this window is focused.`;
+    } else if (st === 'prompt') {
+      k.hidden = false;
+      k.innerHTML = 'The hide shortcut works only inside this window. <button class="btn" id="kbdOn">Make it global</button>';
+      $('#kbdOn').onclick = async () => { await D.permissions.request(['shortcuts']).catch(console.error); registerShortcut(); };
+    } else { k.hidden = true; }
+  } catch (e) { console.error(e); }
+}
 $('#just').oninput = () => { if (S.err.startsWith('Add a justification')) { S.err = ''; render(); } };
 
 async function start() {
@@ -356,6 +406,7 @@ async function start() {
     await D.fs.writeFile(runner, RUNNER, 'utf8');
   } catch (e) { S.err = `Can't write to ${dir}: ${e.message}`; render(); return false; }
   await refresh();
+  registerShortcut();
   setInterval(refresh, REFRESH_MS);
   setInterval(() => { render(); notifyExpiring(); }, 20000);
   return true;
@@ -368,7 +419,7 @@ function askAccess() {
     <button class="btn pri" id="allow">Allow access</button></div>`;
   $('#allow').onclick = async () => {
     try {
-      const st = await D.permissions.request(['full-access', 'notifications', 'menu-bar']);
+      const st = await D.permissions.request(['full-access', 'notifications', 'menu-bar', 'shortcuts']);
       if (st['full-access'] !== 'granted') {
         $('#gate').innerHTML = `<div class="banner err">PIM Watch can't work without running PowerShell. <button class="btn" id="manage">Open permissions</button></div>`;
         $('#manage').onclick = () => D.permissions.manage().then(boot);
