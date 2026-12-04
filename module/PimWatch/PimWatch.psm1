@@ -872,8 +872,8 @@ function Invoke-PimAppAction {
                     if ($plan.MissingTicket) { @{ key = $k; name = $name; ok = $false; message = 'This role requires a ticket number.' }; break }
                     if ($Action -eq 'Activate' -and $r.Active) { @{ key = $k; name = $name; ok = $true; message = 'Already active.' }; break }
                     if ($Action -eq 'Renew') {
-                        if (-not $r.Active) { @{ key = $k; name = $name; ok = $false; message = 'Not active, so there is nothing to renew. Activate it instead.' }; break }
-                        if ($plan.RequiresApproval) { @{ key = $k; name = $name; ok = $false; message = 'Needs approval: renewing would drop access until approved. Renew it in the portal.' }; break }
+                        if (-not $r.Active) { @{ key = $k; name = $name; ok = $false; message = 'Not active. Activate it instead.' }; break }
+                        if ($plan.RequiresApproval) { @{ key = $k; name = $name; ok = $false; message = "Needs approval, so it can't be kept active from here. Activate it again in the portal." }; break }
                         if (-not (Invoke-PimRequest -Row $r -Action Deactivate -Justification 'Renew' 6>$null)) {
                             @{ key = $k; name = $name; ok = $false; message = "Couldn't deactivate it (Azure refuses within 5 min of activation): $script:LastError" }; break
                         }
@@ -884,8 +884,8 @@ function Invoke-PimAppAction {
                         if ($delay) { Start-Sleep -Seconds $delay }
                         if (Invoke-PimRequest -Row $r -Action Activate -Duration $plan.Duration -Justification $plan.Justification -Ticket $plan.Ticket 6>$null) { $ok = $true; break }
                     }
-                    $msg = if ($ok) { "$(@{ Activate = 'Activated'; Renew = 'Renewed' }[$Action]) for $(ConvertTo-IsoDuration $plan.Duration)." + $(if ($plan.Note) { " $($plan.Note)" } else { '' }) }
-                           elseif ($Action -eq 'Renew') { "Renew FAILED: the role is now inactive. $script:LastError" }
+                    $msg = if ($ok) { "Active for $(ConvertTo-IsoDuration $plan.Duration)." + $(if ($plan.Note) { " $($plan.Note)" } else { '' }) }
+                           elseif ($Action -eq 'Renew') { "Couldn't keep it active. The role is now inactive. $script:LastError" }
                            else { $script:LastError }
                     @{ key = $k; name = $name; ok = $ok; message = $msg }
                 }

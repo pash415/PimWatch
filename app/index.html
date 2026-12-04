@@ -92,7 +92,7 @@ footer .sp{flex:1}
       <option value="8h">8 hours</option><option value="max">Policy max</option>
     </select>
   </div>
-  <p class="hint">Used for renewals and activations. Kept only while the app is open.</p>
+  <p class="hint">Kept only while the app is open.</p>
 </div>
 <div class="sec">
   <h2><span id="eligTitle">Eligible</span><button class="btn" id="eligToggle" aria-expanded="false">Show</button></h2>
@@ -162,7 +162,7 @@ function render() {
     ? `${next.role} on ${next.scope} expires ${fmtEnd(next.end)}`
     : S.signin ? 'Your Azure sign-in has expired or is missing.' : S.at ? 'No active PIM roles.' : 'Loading…';
   $('#kick').textContent = act.length ? `${act.length} active role${act.length > 1 ? 's' : ''} · next to expire` : 'PIM Watch';
-  $('#busy').textContent = S.busy;
+  $('#busy').textContent = typeof S.busy === 'string' ? S.busy : '';
   $('#sample').hidden = !S.sample;
 
   $('#activeTitle').textContent = `Active roles (${act.length})`;
@@ -273,7 +273,7 @@ async function notifyExpiring() {
     const m = minsLeft(r), k = r.key + '|' + r.end;
     if (m < S.warn && !S.notified.has(k)) {
       S.notified.add(k);
-      try { await D.notification.show({ body: `${r.role} on ${r.scope} expires at ${fmtEnd(r.end)} (${fmtLeft(m)} left). Open PIM Watch to renew.`.slice(0, 300) }); } catch (e) { console.error(e); }
+      try { await D.notification.show({ body: `${r.role} on ${r.scope} expires at ${fmtEnd(r.end)} (${fmtLeft(m)} left).`.slice(0, 300) }); } catch (e) { console.error(e); }
     }
   }
 }
@@ -316,15 +316,15 @@ async function act(op, keys) {
     S.err = 'Add a justification first. It goes into the PIM audit log.'; render(); $('#just').focus(); return;
   }
   S.err = '';
-  S.busy = op === 'Renew' ? 'Renewing… (about 30 s)' : op === 'Activate' ? 'Activating…' : 'Deactivating…'; render();
+  S.busy = op === 'Renew' ? true : op === 'Activate' ? 'Activating…' : 'Deactivating…'; render();
   try {
     const j = await run(op, { keys, duration: $('#dur').value, justification: just });
     if (!j.ok) throw new Error(j.message || 'The action failed.');
-    for (const r of j.results || []) S.log.unshift({ ...r, time: fmtClock(now()) });
+    for (const r of j.results || []) if (!(op === 'Renew' && r.ok)) S.log.unshift({ ...r, time: fmtClock(now()) });
     if (op === 'Activate') S.sel.clear();
     const bad = (j.results || []).filter((r) => !r.ok);
     if (bad.length && op === 'Renew' && D?.notification) {
-      try { await D.notification.show({ body: `Renew failed: ${bad.map((b) => b.name).join(', ')}`.slice(0, 300) }); } catch {}
+      try { await D.notification.show({ body: `Couldn't keep active: ${bad.map((b) => b.name).join(', ')}`.slice(0, 300) }); } catch {}
     }
   } catch (e) { S.err = e.message; }
   S.busy = ''; render();
