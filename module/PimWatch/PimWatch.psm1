@@ -833,6 +833,7 @@ function Get-PimAppStatus {
     $warn = @($w | ForEach-Object { "$_" })
     $needSignin = [bool]($warn | Where-Object { $_ -match 'ARM skipped' -and $_ -match 'token|login|sign|AADSTS|interaction|Connect-' })
     Write-PimJson @{
+        version  = "$($MyInvocation.MyCommand.Module.Version)"
         ok       = -not $needSignin
         error    = if ($needSignin) { 'signin' } else { $null }
         message  = if ($needSignin) { $warn[0] } else { $null }

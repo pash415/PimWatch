@@ -69,6 +69,17 @@ function prompt { "$(Get-PimPrompt) PS $($PWD.Path)> " }
 This shows `PIM 3 ▲0:11`, meaning 3 active roles with 11 minutes left on the soonest. It's green, then yellow, then red as that time runs down. The segment reads only a local cache, so it adds no delay. Any `pim*` command refreshes the cache, and a trailing `?` means the data is over 30 minutes old.
 For oh-my-posh, add a `command` segment that runs `Get-PimPrompt -NoColor`.
 
+## Versions
+
+The module and the app share one version, which you can see with `Get-Module PimWatch -ListAvailable` or in the app's footer. [CHANGELOG.md](CHANGELOG.md) lists what changed, and each release has a git tag.
+
+To release a new version:
+1. Bump `ModuleVersion` in `module/PimWatch/PimWatch.psd1` and `APP_VERSION` in `app/index.html`.
+2. Add a section to `CHANGELOG.md`.
+3. Commit, then tag it with `git tag v0.4.0` and `git push --follow-tags`.
+
+To update your own install: `git pull`, then `./install.ps1`.
+
 ## Tray app: PIM Watch
 
 `app/index.html` is a Claude artifact that installs as a desktop app from the Claude desktop app, through the artifact `desktop` capability. It shows:

@@ -110,7 +110,7 @@ footer .sp{flex:1}
   <div class="list" style="padding:4px 14px"><ul class="log" id="log"></ul></div>
 </div>
 <footer>
-  <span id="who"></span><span id="upd"></span><span class="sp"></span>
+  <span id="who"></span><span id="upd"></span><span id="ver"></span><span class="sp"></span>
   <button class="btn" id="signinBtn">Sign in again</button>
   <button class="btn" id="refresh">Refresh</button>
 </footer>
@@ -122,6 +122,9 @@ footer .sp{flex:1}
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REFRESH_MS = 5 * 60 * 1000;
+const APP_VERSION = '0.3.0';   // keep in step with module/PimWatch/PimWatch.psd1 and CHANGELOG.md
+const verParts = (v) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
+const olderThan = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 const S = { rows: [], at: null, account: '', tenant: '', warn: 15, busy: '', err: '', signin: false,
             showElig: false, sel: new Set(), filter: '', notified: new Set(), log: [], sample: false, privacy: false };
 try { S.privacy = localStorage.getItem('pim-privacy') === '1'; } catch {}
@@ -198,6 +201,9 @@ function render() {
 
   $('#who').textContent = S.account ? S.account : '';
   $('#upd').textContent = S.at ? `Updated ${fmtClock(S.at)}` : '';
+  $('#ver').textContent = `v${APP_VERSION}` + (S.modVer && S.modVer !== APP_VERSION ? ` · module ${S.modVer}` : '');
+  $('#ver').title = S.modVer && olderThan(S.modVer, APP_VERSION) ? 'The PimWatch module is older than the app. Update it with git pull and ./install.ps1.' : '';
+  $('#ver').style.color = S.modVer && olderThan(S.modVer, APP_VERSION) ? 'var(--soon)' : '';
   document.querySelectorAll('[data-act]').forEach((b) => (b.disabled = !!S.busy || S.sample));
   $('#refresh').disabled = !!S.busy || S.sample;
   renderGate();
@@ -301,7 +307,7 @@ async function refresh() {
     S.signin = j.error === 'signin';
     S.err = !j.ok && !S.signin ? (j.message || 'Something went wrong.') : '';
     if (Array.isArray(j.rows)) {
-      S.rows = j.rows; S.at = new Date(j.at); S.account = j.account || ''; S.warn = j.warn || 15;
+      S.rows = j.rows; S.at = new Date(j.at); S.account = j.account || ''; S.warn = j.warn || 15; S.modVer = j.version || '0.2.0';
       const keys = new Set(eligible().map((r) => r.key));
       for (const k of [...S.sel]) if (!keys.has(k)) S.sel.delete(k);
     }
