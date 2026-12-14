@@ -6,6 +6,11 @@ PimWatch uses [semantic versioning](https://semver.org). The module and the app 
 - **MINOR:** a new feature
 - **PATCH:** a bug fix
 
+## 0.3.1 (2026-12-14)
+
+### App
+- **Renew is now a double-click on the countdown.** Alt+click opened Claude's comment mode in the artifact viewer instead.
+
 ## 0.3.0 (2026-12-04)
 
 ### App
