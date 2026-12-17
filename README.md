@@ -80,6 +80,23 @@ To release a new version:
 
 To update your own install: `git pull`, then `./install.ps1`.
 
+## PIM Watch for Windows (no Claude needed)
+
+This is a standalone tray app in PowerShell 7 (WPF), with the same features as the Claude desktop app.
+
+```powershell
+git clone https://github.com/pash415/PimWatch.git
+cd PimWatch
+./install.ps1 -Tray
+```
+
+That command installs the module, adds **PIM Watch** to Startup and the Start menu, and starts it. The first time, click **Sign in** in the window and enter the customer's tenant. The sign-in is then remembered.
+
+- **No app registration.** It signs in through Az PowerShell (Microsoft's own pre-approved app), as you, with your own rights.
+- **Closing the window hides it to the tray.** Exit is in the tray menu.
+- **Alt+Shift+P** hides everything (privacy mode).
+- **Requirements:** Windows, PowerShell 7 and Az.Accounts (`install.ps1` installs Az.Accounts).
+
 ## Tray app: PIM Watch
 
 `app/index.html` is a Claude artifact that installs as a desktop app from the Claude desktop app, through the artifact `desktop` capability. It shows:
