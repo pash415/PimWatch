@@ -122,7 +122,7 @@ footer .sp{flex:1}
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const REFRESH_MS = 5 * 60 * 1000;
-const APP_VERSION = '0.4.0';   // keep in step with module/PimWatch/PimWatch.psd1 and CHANGELOG.md
+const APP_VERSION = '0.3.1';   // keep in step with module/PimWatch/PimWatch.psd1 and CHANGELOG.md
 const verParts = (v) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
 const olderThan = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 const S = { rows: [], at: null, account: '', tenant: '', warn: 15, busy: '', err: '', signin: false,

@@ -899,25 +899,12 @@ function Invoke-PimAppAction {
 
 #endregion
 
-function Start-PimWatchTray {
-    <#
-    .SYNOPSIS Starts PIM Watch for Windows, the standalone tray app, in the background.
-    .PARAMETER Minimized Starts in the tray only, without opening the window.
-    #>
-    param([switch]$Minimized)
-    if (-not $IsWindows) { throw 'The PIM Watch tray app runs on Windows only.' }
-    $tray = Join-Path $PSScriptRoot 'PimWatch-Tray.ps1'
-    $pw   = (Get-Process -Id $PID).Path
-    $a    = "-NoProfile -STA -WindowStyle Hidden -File `"$tray`"" + $(if ($Minimized) { ' -Minimized' } else { '' })
-    Start-Process $pw -ArgumentList $a -WindowStyle Hidden
-}
-
 Set-Alias pim  Show-Pim
 Set-Alias pimw Watch-Pim
 Set-Alias pima Enable-PimRole
 Set-Alias pimd Disable-PimRole
 Set-Alias pimr Update-PimRole
 
-Export-ModuleMember -Function Connect-Pim, Get-PimStatus, Show-Pim, Watch-Pim, Enable-PimRole, Disable-PimRole, Update-PimRole, Get-PimPrompt, Get-PimLog, Get-PimAppStatus, Invoke-PimAppAction, Start-PimWatchTray `
+Export-ModuleMember -Function Connect-Pim, Get-PimStatus, Show-Pim, Watch-Pim, Enable-PimRole, Disable-PimRole, Update-PimRole, Get-PimPrompt, Get-PimLog, Get-PimAppStatus, Invoke-PimAppAction `
                     -Alias pim, pimw, pima, pimd, pimr
 #endregion

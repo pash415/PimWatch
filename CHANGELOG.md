@@ -6,14 +6,6 @@ PimWatch uses [semantic versioning](https://semver.org). The module and the app 
 - **MINOR:** a new feature
 - **PATCH:** a bug fix
 
-## 0.4.0 (2026-12-17)
-
-### PIM Watch for Windows (new)
-- **Standalone tray app,** `module/PimWatch/PimWatch-Tray.ps1`: PowerShell 7 with WPF. It doesn't need Claude, and it needs no app registration, since it uses the same Az PowerShell sign-in as the module.
-- **Same features as the Claude app:** tray icon with count and colour, expiry notifications, deactivate, activate from the eligible list, the hidden double-click on the countdown, and privacy mode on Alt+Shift+P (global).
-- **Closing the window hides it to the tray.** Exit is in the tray menu.
-- **Install:** `./install.ps1 -Tray` adds it to Startup and the Start menu. To start it by hand, run `Start-PimWatchTray`.
-
 ## 0.3.1 (2026-12-14)
 
 ### App

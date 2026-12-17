@@ -5,9 +5,8 @@
 .EXAMPLE
   ./install.ps1
   ./install.ps1 -WithExtras   # also installs BurntToast (toasts) and ConsoleGuiTools (picker)
-  ./install.ps1 -Tray         # Windows: adds PIM Watch (tray app) to Startup and the Start menu, and starts it
 #>
-param([switch]$WithExtras, [switch]$Tray)
+param([switch]$WithExtras)
 $ErrorActionPreference = 'Stop'
 
 $src  = Join-Path $PSScriptRoot 'module/PimWatch'
@@ -36,26 +35,4 @@ if (-not (Test-Path $cfg)) {
 Import-Module PimWatch -Force
 $v = (Get-Module PimWatch).Version
 Write-Host "PimWatch $v installed to $dest" -ForegroundColor Green
-if ($Tray) {
-    if (-not $IsWindows) { Write-Warning 'The tray app runs on Windows only.' }
-    else {
-        $pw     = (Get-Process -Id $PID).Path
-        $script = Join-Path $dest 'PimWatch-Tray.ps1'
-        $shell  = New-Object -ComObject WScript.Shell
-        $places = @(
-            @{ Dir = [Environment]::GetFolderPath('Startup');  Extra = ' -Minimized' }
-            @{ Dir = [Environment]::GetFolderPath('Programs'); Extra = '' }
-        )
-        foreach ($p in $places) {
-            $lnk = $shell.CreateShortcut((Join-Path $p.Dir 'PIM Watch.lnk'))
-            $lnk.TargetPath  = $pw
-            $lnk.Arguments   = "-NoProfile -STA -WindowStyle Hidden -File `"$script`"$($p.Extra)"
-            $lnk.WindowStyle = 7
-            $lnk.Description = 'PIM Watch'
-            $lnk.Save()
-        }
-        Start-PimWatchTray
-        Write-Host 'PIM Watch started. It also starts with Windows and is in the Start menu.' -ForegroundColor Green
-    }
-}
 Write-Host 'Next: Connect-Pim -TenantId <customer> -SkipGraph, then pim' -ForegroundColor Green
